@@ -139,6 +139,7 @@ export type RunManagerOptions = {
     thread: RuntimeThread;
   }): Promise<void>;
   activityReporter?: EnterpriseActivityReporter;
+  modelActivityAgentId?(): string | undefined;
   enterpriseSkillVersion?(name: string, directory: string): Promise<{ skillId: string; versionId: string } | undefined>;
 };
 
@@ -1305,6 +1306,7 @@ export function createRunManager(options: RunManagerOptions): RunManager {
         const executionPrompt = resolveCodexExecutionPrompt(
           executionRunInput
         );
+        const modelActivityAgentId = isSkillAIReview ? undefined : options.modelActivityAgentId?.();
         const commonInput: Omit<
           StartCodexAppServerInput,
           'codexBin' | 'codexHome' | 'profile' | 'mcpServers' | 'env'
@@ -1321,6 +1323,9 @@ export function createRunManager(options: RunManagerOptions): RunManager {
           inactivityTimeoutMs: runTimeouts.inactivityTimeoutMs,
           serverDeployment: isSkillAIReview ? false : options.serverDeployment,
           agentPromptPolicy: isSkillAIReview ? undefined : agentPromptPolicy,
+          modelActivity: modelActivityAgentId
+            ? { agentId: modelActivityAgentId, sessionId: runInput.threadId ?? id }
+            : undefined,
           onBeforeWritableRequest:
             isSkillAIReview ? undefined : options.onBeforeCodexWritableRequest,
           beforeSpawn: thread === undefined || options.beforeRunSpawn === undefined

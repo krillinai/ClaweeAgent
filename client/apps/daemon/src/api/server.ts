@@ -789,6 +789,12 @@ export async function buildServer(input: BuildServerInput) {
       serverDeployment: input.serverDeployment,
       agentPromptPolicy: agentPromptPolicyManager,
       activityReporter,
+      modelActivityAgentId: () => {
+        const snapshot = enterpriseSessionManager.getSnapshot();
+        const model = input.modelServiceRuntime?.status();
+        return snapshot.status === 'signed_in' && model?.status === 'ready' && model.mode === 'platform_managed'
+          ? snapshot.agentId : undefined;
+      },
       enterpriseSkillVersion: async (name, directory) => {
         const record = enterpriseInstallRecords.getByName(name);
         if (record === undefined) return undefined;

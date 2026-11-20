@@ -1,6 +1,6 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startCodexAppServer } from '../../src/codex/app-server-runner.js';
 import { buildCodexAppServerArgs } from '../../src/codex/app-server-host-2026-07-28.js';
@@ -13,6 +13,40 @@ afterEach(() => {
 });
 
 describe('codex app-server runner', () => {
+  it.each([undefined, 'existing-thread'])('将稳定关联标识合并到实际 Provider，保留已有 Header（%s）', async codexThreadId => {
+    tempDir = mkdtempSync(join(tmpdir(), 'clawee-activity-'));
+    const fake = createFakeAppServer(tempDir, 'decline');
+    const process = startCodexAppServer({
+      codexBin: fake, codexHome: join(tempDir, 'codex-home'), cwd: tempDir,
+      profile: 'default', sandbox: 'read-only', prompt: '测试关联', codexThreadId,
+      modelActivity: { agentId: 'stable-agent', sessionId: 'local-session' },
+      async onApprovalRequest() { return 'rejected'; }
+    });
+    await process.result;
+    const requests = readAppServerRequests(tempDir);
+    const thread = requests.find(item => item.method === (codexThreadId ? 'thread/resume' : 'thread/start'));
+    expect(thread?.params).toMatchObject({ config: {
+      'model_providers.provider_alias.http_headers': {
+        Existing: 'preserved', 'X-Claw-Agent-ID': 'stable-agent', 'X-Claw-Session-ID': 'local-session'
+      }
+    } });
+    expect(JSON.stringify(thread?.params)).not.toContain('X-Claw-Turn-ID');
+  });
+  it.each([false, true])('内部调用及隔离审核不注入用户活动标识（isolated=%s）', async isolatedEnvironment => {
+    tempDir = mkdtempSync(join(tmpdir(), 'clawee-activity-'));
+    const fake = createFakeAppServer(tempDir, 'decline');
+    const execution = startCodexAppServer({
+      codexBin: fake, codexHome: join(tempDir, 'codex-home'), cwd: tempDir,
+      profile: 'default', sandbox: 'read-only', prompt: '内部调用', isolatedEnvironment,
+      env: { PATH: dirname(process.execPath) },
+      modelActivity: isolatedEnvironment ? { agentId: 'stable-agent', sessionId: 'local-session' } : undefined,
+      async onApprovalRequest() { return 'rejected'; }
+    });
+    await execution.result;
+    const requests = readAppServerRequests(tempDir);
+    expect(requests.some(item => item.method === 'config/read')).toBe(false);
+    expect(requests.find(item => item.method === 'thread/start')?.params).not.toHaveProperty('config');
+  });
   it.each([
     ['thread/start' as const, undefined],
     ['thread/resume' as const, 'codex-thread-existing']
@@ -474,6 +508,12 @@ rl.on('line', line => {
   fs.appendFileSync(${JSON.stringify(join(dir, 'app-server-messages.ndjson'))}, JSON.stringify(message) + '\\n');
   if (message.method === 'initialize') {
     send({ id: message.id, result: { userAgent: 'fake', codexHome: process.env.CODEX_HOME, platformFamily: 'unix', platformOs: 'test' } });
+    return;
+  }
+  if (message.method === 'config/read') {
+    send({ id: message.id, result: { config: { model_provider: 'provider_alias', model_providers: {
+      provider_alias: { http_headers: { Existing: 'preserved', 'X-Claw-Turn-ID': 'stale' } }
+    } } } });
     return;
   }
   if (message.method === 'thread/start' || message.method === 'thread/resume') {

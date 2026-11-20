@@ -37,6 +37,7 @@ export type StartCodexAppServerInput = {
   inactivityTimeoutMs?: number;
   serverDeployment?: boolean;
   agentPromptPolicy?: AgentPromptPolicySnapshot;
+  modelActivity?: { agentId: string; sessionId: string };
   forceKillGraceMs?: number;
   mcpServers?: CodexMcpServerConfig[];
   builtInTools?: BuiltInToolPolicy;
@@ -101,6 +102,7 @@ export function startCodexAppServer(
     inactivityTimeoutMs: input.inactivityTimeoutMs,
     serverDeployment: input.serverDeployment,
     agentPromptPolicy: input.agentPromptPolicy,
+    modelActivity: input.modelActivity,
     onBeforeWritableRequest: input.onBeforeWritableRequest,
     onNotification: input.onNotification,
     onThreadStarted: input.onThreadStarted,

@@ -565,6 +565,7 @@ function turnInput(
     prompt: input.prompt,
     imagePaths: input.imagePaths,
     codexThreadId: input.codexThreadId,
+    modelActivity: input.modelActivity,
     timeoutMs: input.timeoutMs,
     inactivityTimeoutMs: input.inactivityTimeoutMs,
     mcpStartupWaitTimeoutMs: input.mcpStartupWaitTimeoutMs,

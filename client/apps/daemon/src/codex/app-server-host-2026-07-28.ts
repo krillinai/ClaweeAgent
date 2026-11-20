@@ -52,6 +52,7 @@ export type CodexAppServerTurnInput = {
   mcpStartupWaitTimeoutMs?: number;
   serverDeployment?: boolean;
   agentPromptPolicy?: AgentPromptPolicySnapshot;
+  modelActivity?: { agentId: string; sessionId: string };
   manifestKey?: string;
   onBeforeWritableRequest?: () => Promise<void>;
   onNotification?: (notification: Record<string, unknown>) => Promise<void> | void;
@@ -386,12 +387,36 @@ export function createCodexAppServerHost(
         throw new Error('Codex app-server run canceled before turn start');
       }
 
+      let activityConfig: Record<string, unknown> | undefined;
+      if (job.input.modelActivity !== undefined && !input.isolatedEnvironment) {
+        // 仅读取实际 Provider，在本次线程配置中合并稳定标识，不修改共享配置。
+        try {
+          const response = await request('config/read', { cwd: job.input.cwd, includeLayers: false }, job.generation);
+          const config = isRecord(response) && isRecord(response.config) ? response.config : undefined;
+          const providerId = config === undefined ? undefined : stringField(config, 'model_provider');
+          const providers = config !== undefined && isRecord(config.model_providers) ? config.model_providers : undefined;
+          const provider = providerId !== undefined && providers !== undefined && isRecord(providers[providerId]) ? providers[providerId] : undefined;
+          if (providerId !== undefined && provider !== undefined) {
+            const headers = isRecord(provider.http_headers) ? { ...provider.http_headers } : {};
+            for (const key of Object.keys(headers)) {
+              if (['x-claw-agent-id', 'x-claw-session-id', 'x-claw-turn-id'].includes(key.toLowerCase())) delete headers[key];
+            }
+            headers['X-Claw-Agent-ID'] = job.input.modelActivity.agentId;
+            headers['X-Claw-Session-ID'] = job.input.modelActivity.sessionId;
+            activityConfig = { [`model_providers.${providerId}.http_headers`]: headers };
+          }
+        } catch {
+          // 关联采集不可用时保留用户级统计，不能阻断原模型调用。
+        }
+      }
+      assertCurrentJob(job);
       job.stage = 'thread_starting';
       const threadResponse = await request(
         job.input.codexThreadId === undefined ? 'thread/start' : 'thread/resume',
         job.input.codexThreadId === undefined
           ? {
               cwd: job.input.cwd,
+              ...(activityConfig === undefined ? {} : { config: activityConfig }),
               developerInstructions: input.isolatedEnvironment ? '' : claweeDeveloperInstructions(
                 input.codexHome,
                 job.input.serverDeployment,
@@ -406,6 +431,7 @@ export function createCodexAppServerHost(
           : {
               threadId: job.input.codexThreadId,
               cwd: job.input.cwd,
+              ...(activityConfig === undefined ? {} : { config: activityConfig }),
               developerInstructions: input.isolatedEnvironment ? '' : claweeDeveloperInstructions(
                 input.codexHome,
                 job.input.serverDeployment,
