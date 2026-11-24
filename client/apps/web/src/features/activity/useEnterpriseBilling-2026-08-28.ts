@@ -247,7 +247,7 @@ export function useEnterpriseBilling(input: {
     }
   }
 
-  const billingNotManaged = mode === 'enterprise_managed' || remoteNotManaged;
+  const billingNotManaged = input.service === null || mode === 'enterprise_managed' || remoteNotManaged;
 
   return {
     enabled: platformReady && !remoteNotManaged,

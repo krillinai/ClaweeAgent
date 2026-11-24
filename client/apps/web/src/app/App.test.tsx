@@ -1266,13 +1266,11 @@ describe('App', () => {
   });
 
   it.each(['browser', 'desktop'] as const)(
-    '%s restores billing, activity list, and detail views from browser history routes',
+    '%s restores activity list and detail views from browser history routes',
     async hostKind => {
     const user = userEvent.setup();
     const hostBridge = createHostBridge();
     hostBridge.kind = hostKind;
-    const openExternal = vi.fn(async () => undefined);
-    hostBridge.openExternal = openExternal;
     hostBridge.readConnectionConfig = async () => ({
       baseUrl: 'http://127.0.0.1:60764',
       token: 'runtime-token'
@@ -1305,34 +1303,6 @@ describe('App', () => {
           agentId: parsed.searchParams.get('agentId') ?? ''
         }));
       }
-      if (url.includes('/enterprise/billing/overview?')) {
-        return jsonResponse({
-          balanceCny: 100,
-          generatedAt: '2026-08-28T10:00:00+08:00'
-        });
-      }
-      if (url.includes('/enterprise/billing/recharge-orders?')) {
-        return jsonResponse({
-          items: [{
-            orderNo: 'PAY20260828100000abcdef123456789',
-            amountCents: 10_000,
-            currency: 'CNY',
-            channel: 'alipay',
-            status: 'credit_failed',
-            paymentStatus: 'paid',
-            fulfillmentStatus: 'failed',
-            createdAt: '2026-08-28T10:00:00+08:00',
-            paidAt: '2026-08-28T10:01:00+08:00'
-          }],
-          page: 1,
-          total: 1
-        });
-      }
-      if (url.endsWith('/enterprise/billing/recharge-session')) {
-        return jsonResponse({
-          rechargeUrl: 'https://billing.example/recharge/session-token'
-        });
-      }
       return undefined;
     });
     window.location.hash = '#/activity?range=7d';
@@ -1342,19 +1312,9 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Agent动态' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Clawee 导航')).not.toBeInTheDocument();
     expect(document.querySelector('.clawee-shell')).toHaveClass('sidebar-hidden');
-    expect(await screen.findByText('¥100.00')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: '充值记录' }));
-    expect(await screen.findByRole('heading', { name: '充值记录' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Clawee 导航')).not.toBeInTheDocument();
-    expect(screen.getByText('已支付，到账异常')).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/activity/recharge-records?range=7d');
-    await user.click(screen.getByRole('button', { name: '返回 Agent动态' }));
-    expect(await screen.findByRole('heading', { name: '账户额度' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '充值' }));
-    await waitFor(() => expect(openExternal).toHaveBeenCalledWith(
-      'https://billing.example/recharge/session-token'
-    ));
+    expect(screen.queryByRole('heading', { name: '账户额度' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '充值' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '充值记录' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '今天' }));
     await waitFor(() => expect(window.location.hash).toBe('#/activity?range=today'));

@@ -882,12 +882,12 @@ export function AppController(props: AppControllerProps) {
     onUnauthorized: handleEnterpriseSessionExpired
   });
   const enterpriseBilling = useEnterpriseBilling({
-    connected: runtimeSupportsEnterpriseSession(connectionState),
+    connected: false,
     session: enterpriseSession,
     modelAccess: modelAccessState,
     capability: enterpriseActivity.capability,
     route: props.route,
-    service: enterpriseService,
+    service: null,
     onUnauthorized: handleEnterpriseSessionExpired,
     onForbidden() {
       enterpriseActivity.refreshCapability();
