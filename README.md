@@ -27,6 +27,8 @@ VERSION 是本仓库发布版本来源，延续现有客户端升级序列。`vX
 
 ## 文档与维护
 
+- [ClaweeAgent 用户指南（图文）](docs/delivery/user-guides/Clawee用户指南.md)
+- [AI Gateway 用户与管理员指南](https://github.com/krillinai/aigateway/blob/main/docs/delivery/user-guides/AIGateway用户与管理员指南.md)
 - [仓库边界和联调](docs/repository-maintenance.md)
 - [Runtime 锁定与验收](docs/desktop-runtime-lock.md)
 - [工作台说明](docs/workbench.md)
